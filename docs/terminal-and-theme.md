@@ -11,7 +11,7 @@ holds two palettes:
 | Mode | Look |
 |---|---|
 | `dark` | Pine green `#1B2A20` with bone text |
-| `light` | Warm bone paper `#DCD6C5` with dark ink, forest-green and tan accents |
+| `light` | Warm bone paper `#C4BDA9` with dark ink, forest-green and tan accents |
 
 One line, `local mode = 'dark'`, picks the palette. `term-theme` rewrites it,
 and WezTerm reloads on save.
