@@ -31,13 +31,13 @@ local palettes = {
   -- Light: warm bone paper with dark ink, forest green and tan accents
   light = {
     foreground = '#2B2F28',
-    background = '#DCD6C5',
+    background = '#C4BDA9',
     cursor_bg = '#2B2F28',
-    cursor_fg = '#DCD6C5',
+    cursor_fg = '#C4BDA9',
     cursor_border = '#2B2F28',
-    selection_bg = '#C3CFB0',
+    selection_bg = '#AEBB98',
     selection_fg = '#1E2A20',
-    split = '#D8D2C2',
+    split = '#B3AC98',
     -- white/bright-white are dark greys here: apps draw muted text with them
     ansi    = { '#2B2F28', '#B5452F', '#4F7D2A', '#9A7B2E', '#2F6E5E', '#8A5A3C', '#3C7F6A', '#4A5046' },
     brights = { '#5F665A', '#C85A40', '#5E9433', '#B08C3A', '#3B8372', '#A06C4A', '#4A9682', '#2B2F28' },

@@ -29,7 +29,7 @@ mode=sys.argv[1]
 import os
 wt=os.environ['WIN_HOME']+'/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json'
 pal={
- 'light':dict(background='#DCD6C5',foreground='#2B2F28',cursorColor='#2B2F28',selectionBackground='#C3CFB0',
+ 'light':dict(background='#C4BDA9',foreground='#2B2F28',cursorColor='#2B2F28',selectionBackground='#AEBB98',
    black='#2B2F28',red='#B5452F',green='#4F7D2A',yellow='#9A7B2E',blue='#2F6E5E',purple='#8A5A3C',cyan='#3C7F6A',white='#4A5046',
    brightBlack='#5F665A',brightRed='#C85A40',brightGreen='#5E9433',brightYellow='#B08C3A',brightBlue='#3B8372',brightPurple='#A06C4A',brightCyan='#4A9682',brightWhite='#2B2F28'),
  'dark':dict(background='#1B2A20',foreground='#EDE6D6',cursorColor='#F4EFE2',selectionBackground='#34493A',
