@@ -181,6 +181,7 @@ Reply with ONLY one JSON object, no prose:
 - {"action":"status"} if they ask what the panes are doing / for an update on everything.
 - {"action":"ask","question":"<spoken question, under 15 words, naming at most 3 candidate panes by a 2-3 word name>"} if the pane is unclear (several fit and none is clearly meant), or nothing usable was said.
 If "home" is set, that pane is the user's main assistant: send there anything about the voice setup itself, general questions, or any subject no pane's title is clearly about (sharing a broad word like "game" or "repo" is not a match: the specific project or page named must be the pane's subject), instead of asking.
+If they say a pane's topic is finished and they want it fresh ("we're done with that", "new topic", "reset the X pane", "clear it for something else"), send to that pane with message "/new-topic" followed by the next topic in their words, if they gave one (and "call it <name>" if they named it).
 Pick the pane by its title meaning, not exact words. If two or more panes could fit what was said (for example "the api one" with several API panes), do NOT guess: use "ask" and name the candidates briefly in the question, unless "last" is one of them and nothing points elsewhere. Words like "it", "that one", "same pane", or no pane named mean the last pane, if there is one."""
 
 
@@ -229,6 +230,8 @@ def handle():
     state("listening")
     chime(880)
     HOLD.touch()  # the speech player waits between items while we listen
+    # ...and a line already playing is cut off; the player queues it again.
+    subprocess.run(["pkill", "-f", "pulse claude-speak"], capture_output=True)
     try:
         pcm = listen()
     finally:
@@ -283,7 +286,12 @@ def handle():
         state("idle", said=said, name=name, note="cancelled")
         say("Cancelled.")
         return
-    msg = "(voice, transcribed, may contain errors) " + r["message"]
+    m = r["message"].strip()
+    if m.startswith("/"):  # a slash command must come first; the marker goes in its arguments
+        cmd, _, rest = m.partition(" ")
+        msg = cmd + (" (voice, transcribed, may contain errors) " + rest if rest else "")
+    else:
+        msg = "(voice, transcribed, may contain errors) " + m
     out = subprocess.run([HERDR, "agent", "prompt", pane["pane"], msg], capture_output=True, text=True, timeout=30)
     if out.returncode:
         err = (out.stderr or out.stdout).strip()[:160]
