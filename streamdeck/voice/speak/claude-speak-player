@@ -20,12 +20,17 @@ while :; do
   voice=$(cat "$C/voice" 2>/dev/null || echo en_GB-jenny_dioco-medium)
   [ -f "$D/voices/$voice.onnx" ] || voice=en_GB-jenny_dioco-medium
   "$D/venv/bin/piper" -m "$D/voices/$voice.onnx" -f "$wav" < "$f" >/dev/null 2>&1
-  rm -f "$f"
+  mv -f "$f" "$C/now.txt"
   [ -s "$wav" ] || continue
   [ -e "$C/off" ] && continue
   secs=$(( $(stat -c %s "$wav") / 44100 + 8 ))
+  held() { [ -e "$C/hold" ] && [ $(( $(date +%s) - $(stat -c %Y "$C/hold" 2>/dev/null || echo 0) )) -lt 45 ]; }
+  while held; do sleep 0.3; done   # mic opened while this line was being rendered
   if ! timeout -s KILL "$secs" env PULSE_SERVER=unix:/mnt/wslg/PulseServer \
        ~/.local/bin/ffmpeg -hide_banner -loglevel error -i "$wav" -af apad=pad_dur=2 -f pulse claude-speak 2>/dev/null; then
+    # The Talk key cut this line off to listen: queue it again, after the
+    # key's own lines (0-) and before everything else, and play it in full.
+    if held; then mv -f "$C/now.txt" "$Q/1-$(date +%s%N).txt"; continue; fi
     win=$(wslpath -w "$wav")
     timeout -s KILL "$secs" "$PS" -NoProfile -Command "(New-Object Media.SoundPlayer '$win').PlaySync()" >/dev/null 2>&1
   fi

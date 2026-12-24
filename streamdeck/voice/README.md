@@ -33,6 +33,10 @@ summarising a reply for speech), which go through `claude -p`.
   `~/.cache/claude-speak/hold` while it records, and the player waits between
   items while it exists, so a pane's reply can't end up in your command. A
   hold older than 45 s is ignored, so a crashed helper can't mute everything.
+- **Pressing the key cuts a line that is playing.** `talk.py` stops the
+  player's ffmpeg; the player sees the hold, puts that line back in the queue
+  as `1-<time>.txt` (after the key's own `0-` lines, before everything else)
+  and plays it again from the start once you've finished speaking.
 - **Beeps** (listening, heard, nothing heard) are 0.12 s tones on their own
   stream.
 - **Off switches.** `speak off` (or a Herdr mute) stops new summaries;
@@ -71,6 +75,16 @@ layer keeps almost no memory of its own.
 - **No echo loops.** The routing and summary calls run with
   `CLAUDE_SPEAK_CHILD=1`, and the hook speaks only for interactive sessions
   (`CLAUDE_CODE_ENTRYPOINT=cli`), so they never trigger more summaries.
+
+## Ending a topic
+
+When a pane's topic is done, say so: "the docs pane, we're done, next topic
+is the install guide". The router sends that pane
+[`/new-topic`](../../docs/skills.md#new-topic) with the next topic, which
+wraps up (pushes the work, saves notes, asks open questions), then clears and
+renames the pane in place. Clearing rather than closing keeps the pane id, so
+"same pane" and the home pane still point at it. A slash command stays at
+the start of the message; the "(voice…)" marker moves into its arguments.
 
 ## A press, step by step
 
