@@ -6,10 +6,14 @@ Commands on stdin, one per line:
   focus             focus the agent that most needs you (blocked, then done, then idle)
   theme             flip light <-> dark
   refresh           re-emit the current state
+  talk              start a voice command (../voice/talk.py), or poke the running one:
+                    stop listening early, or cancel during its confirm window
 
 Emits one JSON line on stdout whenever the state changes:
   {"blocked": [...], "done": [...], "idle": [...], "working": n, "theme": "dark"}
 where blocked/done/idle are lists of {"pane": id, "title": str}.
+The state also carries "talk": voice/talk.py's state.json (phase listening,
+thinking, confirm, sent, idle or error, plus said/name/note), or null.
 """
 import json
 import os
@@ -27,6 +31,10 @@ WEZ = os.environ.get("WEZTERM_CONFIG") or (
         capture_output=True, text=True).stdout.strip()],
         capture_output=True, text=True).stdout.strip() + "/.wezterm.lua")
 POLL = 1.0
+TALK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "voice", "talk.py")
+TALK_PY = os.path.expanduser("~/.local/share/voicecmd/venv/bin/python")
+TALK_STATE = os.path.expanduser("~/.cache/voicecmd/state.json")
+ACTIVE = ("listening", "thinking", "confirm")
 
 last = None
 # A pane jumped to stays out of the queue until it changes state, so repeated
@@ -49,8 +57,46 @@ def theme():
         return "unknown"
 
 
+def talk_state():
+    try:
+        t = json.load(open(TALK_STATE))
+    except (OSError, ValueError):
+        return None
+    if t.get("phase") in ACTIVE + ("starting",):
+        try:
+            os.kill(int(t.get("pid", 0)), 0)
+        except (OSError, ValueError):
+            t["phase"] = "idle"  # died mid-way
+    return t
+
+
+talker = None
+
+
+def talk_helper():
+    """voice/talk.py --serve keeps Whisper loaded; started once, restarted if it died."""
+    global talker
+    if talker is None or talker.poll() is not None:
+        os.makedirs(os.path.dirname(TALK_STATE), exist_ok=True)
+        talker = subprocess.Popen([TALK_PY, "-I", os.path.abspath(TALK), "--serve"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.DEVNULL, text=True,
+                                  stderr=open(os.path.expanduser("~/.cache/voicecmd/talk.log"), "a"))
+    return talker
+
+
+def talk():
+    if not os.path.exists(TALK_PY):
+        print(json.dumps({"error": "voice not set up: see voice/README.md"}), flush=True)
+        return
+    t = talk_state()
+    cmd = "poke" if t and t.get("phase") in ("listening", "confirm") else "go"
+    p = talk_helper()
+    p.stdin.write(cmd + "\n")
+    p.stdin.flush()
+
+
 def state():
-    s = {"blocked": [], "done": [], "idle": [], "working": 0, "theme": theme(), "error": None}
+    s = {"talk": talk_state(), "blocked": [], "done": [], "idle": [], "working": 0, "theme": theme(), "error": None}
     try:
         for a in agents():
             st = a.get("agent_status")
@@ -97,6 +143,8 @@ def flip():
 
 
 def main():
+    if os.path.exists(TALK_PY):
+        talk_helper()  # load Whisper now, so the first press is quick
     emit(force=True)
     while True:
         ready, _, _ = select.select([sys.stdin], [], [], POLL)
@@ -108,6 +156,8 @@ def main():
             try:
                 if cmd[:1] == ["focus"]:
                     focus()
+                elif cmd[:1] == ["talk"]:
+                    talk()
                 elif cmd[:1] == ["theme"]:
                     flip()
                 emit(force=cmd[:1] == ["refresh"])

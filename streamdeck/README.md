@@ -17,12 +17,14 @@ alongside. Key faces are drawn in code as SVG (`src/keys.ts`) and update live.
 | **Volume up / down** | Chrome's own mixer volume | ±5%, hold to repeat. Only Chrome's slider moves, not the system volume. |
 | **Window screenshot** | | Captures the window in front to the clipboard and `Pictures\Screenshots`. Pressing a deck key doesn't steal focus, so "in front" is the window you were using. |
 | **Services** | How many `tailscale serve` services answer | Opens a page linking each one with up/down status and latency. |
+| **Talk to a pane** | A mic; red while listening, then the pane it will send to and a countdown | Tap, then speak ("the docs pane, check the build"). It stops when you go quiet, works out the pane, says "Sending to …" and sends it after 4 s; tap during the countdown to cancel. Each pane's answer is read back to you. See [voice/README.md](voice/README.md). |
 
 ## How it fits together
 
 ```
 Stream Deck ── plugin.js (Node, Windows)
                  ├─ wsl.exe … bridges/herdr-bridge.py      herdr agent list / focus, term-theme
+                 │     └─ voice/talk.py --serve             mic → Whisper → Haiku router → herdr agent prompt
                  ├─ powershell bridges/windows-bridge.ps1  media session, per-app volume, raise window, screenshot
                  └─ tailscale.exe serve status --json      + fetch, for the services page
 ```

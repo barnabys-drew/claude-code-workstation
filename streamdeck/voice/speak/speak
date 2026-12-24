@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# speak on | off | stop | status | test | voice [jenny|alba|alan]   - spoken Claude briefings
+C=~/.cache/claude-speak; mkdir -p "$C/queue"
+case "${1:-status}" in
+  on)   rm -f "$C/off"; echo "Spoken briefings on." ;;
+  off)  touch "$C/off"; "$0" stop >/dev/null; echo "Spoken briefings off (speak on to resume)." ;;
+  stop) rm -f "$C"/queue/*.txt
+        [ -f "$C/player.pid" ] && pkill -KILL -P "$(cat "$C/player.pid")" 2>/dev/null
+        echo "Stopped and cleared the queue." ;;
+  voice) case "${2:-}" in
+          jenny) v=en_GB-jenny_dioco-medium ;; alba|scottish) v=en_GB-alba-medium ;; alan) v=en_GB-alan-medium ;;
+          *) echo "voices: jenny (English woman), alba (Scottish woman), alan (English man); now: $(cat "$C/voice" 2>/dev/null || echo en_GB-jenny_dioco-medium)"; exit 0 ;;
+        esac
+        echo "$v" > "$C/voice"; echo "Voice: $2."; "$0" test >/dev/null ;;
+  test) echo "Speech test. This is how Claude's briefings will sound." > "$C/queue/$(date +%s%N).txt"
+        setsid ~/.local/bin/claude-speak-player </dev/null >/dev/null 2>&1 & echo "Queued a test." ;;
+  status) [ -e "$C/off" ] && echo "off" || echo "on"; echo "queued: $(ls "$C"/queue/*.txt 2>/dev/null | wc -l)"
+        tail -3 "$C/hook.log" 2>/dev/null ;;
+  *) echo "usage: speak on|off|stop|status|test|voice [jenny|alba|alan]" ;;
+esac

@@ -25,8 +25,10 @@ type HerdrState = {
 	idle: { pane: string; title: string }[];
 	working: number;
 	theme: string;
+	talk: TalkState | null;
 	error: string | null;
 };
+type TalkState = { phase: string; at: number; said?: string; name?: string; note?: string; until?: number };
 let hs: HerdrState | undefined;
 let herdrError: string | null = "starting";
 
@@ -250,7 +252,58 @@ export class Services extends Painted {
 
 // ---------- wiring ----------
 
-export function wire(a: { needsYou: NeedsYou; theme: Theme; playPause: PlayPause; volUp: VolumeUp; volDown: VolumeDown; skip: Skip; services: Services; shot: WindowShot }): void {
+// ---------- Voice ----------
+
+/**
+ * Tap, then speak: voice/talk.py records until you go quiet, works out which
+ * pane you meant and sends it there. Tap while it listens to stop early, or
+ * during "sending in…" to cancel. Pressing a key does not take focus from
+ * the game.
+ */
+@action({ UUID: "dev.workstation.deck.talk" })
+export class Talk extends Painted {
+	constructor() {
+		super();
+		setInterval(() => {
+			const p = hs?.talk?.phase;
+			if (p === "confirm" || p === "listening" || p === "thinking") this.repaint();
+		}, 250);
+	}
+
+	face(): string {
+		const t = hs?.talk;
+		const age = t ? Date.now() / 1000 - t.at : 1e9;
+		const sub = (s: string, fill: string = C.dim) => text(72, 128, clip(s, 17), 14, fill, 400);
+		switch (t?.phase) {
+			case "starting":
+				return key(icons.mic(C.dim) + text(72, 110, "loading", 20, C.dim) + sub("speech model"));
+			case "listening":
+				return key(icons.mic(C.bg) + text(72, 110, "listening", 20, C.bg, 700) + sub("tap: done", C.bg), C.red);
+			case "thinking":
+				return key(icons.mic(C.amber) + text(72, 110, "…", 26, C.amber, 700) + sub(t.said ?? "hearing you"));
+			case "confirm": {
+				const left = Math.max(0, Math.ceil((t.until ?? 0) - Date.now() / 1000));
+				return key(text(72, 52, `→ ${clip(t.name ?? "?", 11)}`, 20, C.amber, 700) + text(72, 92, String(left), 36, C.amber, 700) + sub("tap: cancel", C.fg));
+			}
+			case "error":
+				if (age < 30) return key(icons.mic(C.red) + text(72, 110, "failed", 20, C.red) + sub(t.note ?? ""));
+				break;
+			case "sent":
+				if (age < 8) return key(text(72, 66, "✓", 48, C.green, 700) + text(72, 106, clip(t.name ?? "sent", 13), 18, C.fg) + sub(t.said ?? ""));
+				break;
+			case "idle":
+				if (age < 8 && t.note) return key(icons.mic(C.dim) + text(72, 110, "talk", 20, C.fg) + sub(t.note, C.amber));
+				break;
+		}
+		return key(icons.mic(C.accent) + text(72, 110, "talk", 22, C.fg) + sub(t?.name ? `last: ${t.name}` : "tap, then speak"));
+	}
+
+	override onKeyDown(): void {
+		herdr.send("talk");
+	}
+}
+
+export function wire(a: { needsYou: NeedsYou; theme: Theme; talk: Talk; playPause: PlayPause; volUp: VolumeUp; volDown: VolumeDown; skip: Skip; services: Services; shot: WindowShot }): void {
 	herdr.subscribe((msg) => {
 		if ("theme" in msg) {
 			hs = msg as HerdrState;
@@ -262,6 +315,7 @@ export function wire(a: { needsYou: NeedsYou; theme: Theme; playPause: PlayPause
 		}
 		a.needsYou.repaint();
 		a.theme.repaint();
+		a.talk.repaint();
 	});
 	windows.subscribe((msg) => {
 		if ("shot" in msg) {

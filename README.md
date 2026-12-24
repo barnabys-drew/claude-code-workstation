@@ -24,7 +24,7 @@ Project, and a Stream Deck that lights up when an agent needs me.
 | 🖥️ | [**WezTerm + theme**](docs/terminal-and-theme.md) | Pine-dark and bone-paper-light palettes, Windows-style clipboard, and `term-theme` to flip WezTerm, Windows Terminal and Claude Code together. |
 | 🪄 | [**Skills**](docs/skills.md) | `/regrid` re-tiles panes into a tidy grid; `/dark` and `/light` switch the theme. |
 | 🤖 | [**Orchestrator**](docs/orchestrator.md) | Works a GitHub Project of tasks across your repos: starts a Claude pane per item, keeps it moving, and only brings you in for decisions, which you answer on the issue. |
-| 🎛️ | [**Stream Deck**](streamdeck/README.md) | A "Claude needs you" key that flashes for blocked agents and jumps to them, plus theme, media, screenshot and services keys. |
+| 🎛️ | [**Stream Deck**](streamdeck/README.md) | A "Claude needs you" key that flashes for blocked agents and jumps to them, plus theme, media, screenshot and services keys, and a [Talk key](streamdeck/voice/README.md) that sends spoken commands to a pane and reads the answers back. |
 
 Each piece stands alone. Take only the statusline if that's all you want.
 
