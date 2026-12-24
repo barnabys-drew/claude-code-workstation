@@ -86,6 +86,38 @@ renames the pane in place. Clearing rather than closing keeps the pane id, so
 "same pane" and the home pane still point at it. A slash command stays at
 the start of the message; the "(voice…)" marker moves into its arguments.
 
+## More topics than panes: parking
+
+Topics outlive panes. You may have fifteen things going and room for eight
+panes, so panes are slots and topics take turns in them.
+[`topics.py`](topics.py) keeps a registry
+(`~/.local/share/voicecmd/topics.json`, keyed by Claude session id) of every
+topic: its name, folder, handoff note, and whether it's open in a pane or
+parked.
+
+- **Mention a parked topic** ("how's the install guide going?") and the
+  router answers `open`. You hear "Opening Install guide, I'll park the least
+  used pane first" (4 s to cancel), then `topics.py swap` runs in the
+  background:
+  1. picks the idle pane whose conversation was active longest ago (never
+     the home pane, never a working or blocked one);
+  2. sends it [`/park-topic`](../../docs/skills.md#park-topic): it pushes its
+     work, stops what it started, and writes a handoff note (goal, where it
+     stands, decisions, next steps, key files, open questions) headed
+     `PARKED: yes`, or `PARKED: no — why`, which cancels the swap;
+  3. exits that Claude and starts the topic in the same pane. A conversation
+     under 80k tokens of context is resumed in full (`claude --resume`); a
+     bigger one starts fresh from its note plus a pointer to the old
+     transcript, so context stays lean and nothing is lost;
+  4. sends your command to it.
+- **"Start a new topic for X"** does the same with a fresh Claude.
+- **"What's parked?"** reads you the parked topics.
+- [`/new-topic`](../../docs/skills.md#new-topic) also writes the note, so a
+  topic ended that way can be reopened later.
+
+The pane keeps its id and its place in the layout; only what it shows
+changes. Log: `~/.cache/voicecmd/topics.log`.
+
 ## A press, step by step
 
 1. **Press.** The bridge sends `go` to `talk.py --serve`. A press while it is
@@ -108,6 +140,7 @@ the start of the message; the "(voice…)" marker moves into its arguments.
 | File | What it does |
 |---|---|
 | [`talk.py`](talk.py) | The helper: `--serve` reads `go` / `poke` on stdin; listen, transcribe, route, confirm, send; writes `state.json` for the key face |
+| [`topics.py`](topics.py) | Topic registry and `swap`: park the least recently active idle pane, open a parked or new topic in it (resume or fresh from the note) |
 | [`../bridges/herdr-bridge.py`](../bridges/herdr-bridge.py) | Starts the helper (and restarts it if it died), passes `talk` presses, adds the helper's state to what the plugin sees |
 | [`../src/actions.ts`](../src/actions.ts) | The `Talk` key: loading, listening (red), thinking, a countdown to cancel, sent, error |
 | [`speak/speak_reply.py`](speak/speak_reply.py) | Claude Code Stop hook: last question and reply → Haiku → 2-4 spoken sentences → queue |

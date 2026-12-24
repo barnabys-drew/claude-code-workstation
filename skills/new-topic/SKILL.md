@@ -29,6 +29,10 @@ The conversation is about to be erased, so nothing may live only in it.
 - **Memory:** save what a future session would need (decisions, where things
   stand, next steps for open work) into the right memory file. Skip if
   nothing new.
+- **Topic note:** write the handoff note exactly as `/park-topic` step 2
+  describes, to `~/.local/share/voicecmd/topics/<this session id>.md` (the id
+  is `agent_session.value` in `herdr pane current --current`). The topic
+  stays in the registry as parked, so it can be reopened by voice later.
 - **Open questions** for the user: ask them now instead of clearing.
 
 ## 2. Reset the pane

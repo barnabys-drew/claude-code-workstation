@@ -70,7 +70,7 @@ statusline/   statusline-command.sh, scraper, Chrome helpers   -> ~/.claude/
 herdr/        config.toml, bin/ (mute, focus-pane, sound)       -> ~/.config/herdr/, ~/.local/bin/
 wezterm/      wezterm.lua                                       -> %USERPROFILE%\.wezterm.lua
 theme/        term-theme, paper.json                            -> ~/.claude/scripts/, ~/.claude/themes/
-skills/       regrid, new-topic, dark, light, orchestrate       -> ~/.claude/skills/
+skills/       regrid, new-topic, park-topic, dark, light, ...   -> ~/.claude/skills/
 orchestrator/ board, dispatcher, watcher, setup.sh              -> linked as ~/.claude/workboard
 streamdeck/   Stream Deck plugin (TypeScript)                   -> npm run install-plugin
 config/       example settings.json hooks and crontab
