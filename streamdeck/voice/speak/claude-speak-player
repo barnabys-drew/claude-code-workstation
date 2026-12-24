@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Plays queued Claude briefings one at a time (one player for all panes).
+# Text in ~/.cache/claude-speak/queue/*.txt -> Piper (voice in ~/.cache/claude-speak/voice, default "Jenny") -> WSLg
+# Pulse via the static ffmpeg; falls back to Windows SoundPlayer if Pulse hangs.
+set -u
+C=~/.cache/claude-speak; Q=$C/queue; D=~/.local/share/claude-speak
+mkdir -p "$Q"
+exec 9>"$C/player.lock"
+flock -n 9 || exit 0            # another player is already draining the queue
+echo $$ > "$C/player.pid"
+PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+while :; do
+  # The Talk key's mic is open: wait (a stale hold over 45 s old is ignored).
+  while [ -e "$C/hold" ] && [ $(( $(date +%s) - $(stat -c %Y "$C/hold" 2>/dev/null || echo 0) )) -lt 45 ]; do
+    sleep 0.3
+  done
+  f=$(ls "$Q"/*.txt 2>/dev/null | sort | head -1)
+  [ -n "$f" ] || break
+  wav="$C/now.wav"
+  voice=$(cat "$C/voice" 2>/dev/null || echo en_GB-jenny_dioco-medium)
+  [ -f "$D/voices/$voice.onnx" ] || voice=en_GB-jenny_dioco-medium
+  "$D/venv/bin/piper" -m "$D/voices/$voice.onnx" -f "$wav" < "$f" >/dev/null 2>&1
+  rm -f "$f"
+  [ -s "$wav" ] || continue
+  [ -e "$C/off" ] && continue
+  secs=$(( $(stat -c %s "$wav") / 44100 + 8 ))
+  if ! timeout -s KILL "$secs" env PULSE_SERVER=unix:/mnt/wslg/PulseServer \
+       ~/.local/bin/ffmpeg -hide_banner -loglevel error -i "$wav" -af apad=pad_dur=2 -f pulse claude-speak 2>/dev/null; then
+    win=$(wslpath -w "$wav")
+    timeout -s KILL "$secs" "$PS" -NoProfile -Command "(New-Object Media.SoundPlayer '$win').PlaySync()" >/dev/null 2>&1
+  fi
+  sleep 0.6
+done
+rm -f "$C/player.pid"

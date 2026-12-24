@@ -35,6 +35,7 @@ const faces = {
 	"volume-down": key(icons.speaker(C.fg) + text(110, 64, "−", 30, C.dim, 700) + text(72, 120, "vol", 24, C.dim)),
 	"window-shot": key(icons.camera(C.fg, C.bg) + text(72, 118, "window", 22, C.dim)),
 	services: key(icons.grid(C.green) + text(72, 118, "services", 20, C.dim)),
+	talk: key(icons.mic(C.accent) + text(72, 110, "talk", 22, C.fg) + text(72, 128, "tap, then speak", 14, C.dim, 400)),
 };
 for (const [name, face] of Object.entries(faces)) writeFileSync(`${out}/imgs/${name}.svg`, svg(face));
 

@@ -45,6 +45,10 @@ export const icons = {
 	camera: (fill: string, bg: string) =>
 		`<rect x="38" y="36" width="68" height="46" rx="8" fill="${fill}"/><rect x="58" y="28" width="28" height="12" rx="3" fill="${fill}"/>` +
 		`<circle cx="72" cy="59" r="15" fill="${bg}"/><circle cx="72" cy="59" r="9" fill="${fill}"/>`,
+	mic: (fill: string) =>
+		`<rect x="60" y="22" width="24" height="42" rx="12" fill="${fill}"/>` +
+		`<path d="M50 50 Q50 76 72 76 Q94 76 94 50" stroke="${fill}" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+		`<rect x="69" y="76" width="6" height="12" fill="${fill}"/>`,
 	grid: (fill: string) =>
 		[0, 1, 2]
 			.flatMap((r) => [0, 1, 2].map((c) => `<rect x="${44 + c * 20}" y="${24 + r * 20}" width="14" height="14" rx="3" fill="${fill}"/>`))
