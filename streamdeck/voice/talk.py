@@ -4,7 +4,7 @@
 One run = one utterance:
   1. listen   record the Windows default mic (WSLg RDPSource); stop after
               1.2 s of quiet once you have spoken (or a second key press)
-  2. hear     faster-whisper base.en on the CPU, local
+  2. hear     faster-whisper small.en on the CPU, local
   3. route    Haiku picks the pane from what you said, given every pane's
               title and state ("the docs one", "the tests pane");
               "what's everyone doing" is a status rundown instead
@@ -52,6 +52,7 @@ QUIET_END = 1.2        # seconds of quiet that end the utterance
 WAIT_SPEECH = 7.0      # give up if nothing is said
 MAX_LEN = 30.0
 CANCEL_S = 4.0
+VOICE_MARK = "(voice, transcribed, may contain errors) "
 
 poked = False
 busy = threading.Lock()
@@ -175,9 +176,12 @@ def panes():
 
 
 ROUTER = """You route a spoken command to one of the user's Claude Code panes.
-Input JSON: panes (pane id, title, status), last (pane id last spoken to, may be null), said (speech-to-text, may have errors), earlier (null, or the command you just asked a question about: then "said" is probably the answer, so route to the pane "said" picks, and the message is the full text of the earlier command, never the word "earlier").
+Input JSON: panes (pane id, title, status), parked (topics no pane shows now: id, name, note excerpt), last (pane id last spoken to, may be null), said (speech-to-text, may have errors), earlier (null, or the command you just asked a question about: then "said" is probably the answer, so route to the pane "said" picks, and the message is the full text of the earlier command, never the word "earlier").
 Reply with ONLY one JSON object, no prose:
 - {"action":"send","pane":"<id>","name":"<2-4 word spoken name of the pane>","message":"<the instruction, cleaned of the pane-naming words and filler, keep the user's meaning>","gist":"<under 12 words, for reading back>"}
+- {"action":"open","topic":"<parked topic id>","name":"<its 2-4 word name>","message":"<the instruction, cleaned>","gist":"<under 12 words>"} when what they say is about a PARKED topic (no pane shows it): it is swapped into a pane.
+- {"action":"new","name":"<2-4 word name for the topic>","message":"<the instruction>","gist":"<under 12 words>"} only when they explicitly ask for a new topic or pane of its own ("start a new topic for X", "open a pane for X").
+- {"action":"parked"} if they ask which topics are parked / what else we have going.
 - {"action":"status"} if they ask what the panes are doing / for an update on everything.
 - {"action":"ask","question":"<spoken question, under 15 words, naming at most 3 candidate panes by a 2-3 word name>"} if the pane is unclear (several fit and none is clearly meant), or nothing usable was said.
 If "home" is set, that pane is the user's main assistant: send there anything about the voice setup itself, general questions, or any subject no pane's title is clearly about (sharing a broad word like "game" or "repo" is not a match: the specific project or page named must be the pane's subject), instead of asking.
@@ -188,9 +192,32 @@ Pick the pane by its title meaning, not exact words. If two or more panes could 
 HOME_PANE = HOME / ".cache/voicecmd/home"  # pane id of the main assistant pane
 
 
+TOPICS = Path(__file__).with_name("topics.py")
+
+
+def parked_topics():
+    """Parked topics for the router: id, name and the start of their note."""
+    try:
+        reg = json.loads((HOME / ".local/share/voicecmd/topics.json").read_text())
+    except (OSError, ValueError):
+        return []
+    out = []
+    for sid, t in reg.items():
+        if t.get("status") != "parked":
+            continue
+        gist = ""
+        try:
+            gist = " ".join(Path(t["note"]).read_text(errors="replace").split())[:240] if t.get("note") else ""
+        except OSError:
+            pass
+        out.append({"id": sid, "name": t.get("name", sid[:8]), "note": gist})
+    return out
+
+
 def route(said, ps, earlier=None):
     last = LAST.read_text().strip() if LAST.exists() else None
     payload = json.dumps({"panes": [{k: p[k] for k in ("pane", "title", "status")} for p in ps],
+                          "parked": parked_topics(),
                           "last": last, "said": said, "earlier": earlier,
                           "home": HOME_PANE.read_text().strip() if HOME_PANE.exists() else None})
     EMPTY.mkdir(parents=True, exist_ok=True)
@@ -258,6 +285,13 @@ def handle():
         state("error", said=said, note=f"router: {e}"[:120])
         say("Sorry, I couldn't work out which pane that was for.")
         return
+    if r.get("action") == "parked":
+        names = [t["name"] for t in parked_topics()]
+        state("idle", said=said, note="parked list")
+        say(("Parked: " + ", ".join(names) + ".") if names else "Nothing is parked.")
+        return
+    if r.get("action") in ("open", "new"):
+        return swap_in(r, said)
     if r.get("action") == "status":
         state("idle", said=said, note="status")
         say(status_line(ps))
@@ -291,7 +325,7 @@ def handle():
         cmd, _, rest = m.partition(" ")
         msg = cmd + (" (voice, transcribed, may contain errors) " + rest if rest else "")
     else:
-        msg = "(voice, transcribed, may contain errors) " + m
+        msg = VOICE_MARK + m
     out = subprocess.run([HERDR, "agent", "prompt", pane["pane"], msg], capture_output=True, text=True, timeout=30)
     if out.returncode:
         err = (out.stderr or out.stdout).strip()[:160]
@@ -300,6 +334,32 @@ def handle():
         return
     LAST.write_text(pane["pane"])
     state("sent", said=said, pane=pane["pane"], name=name)
+
+
+def swap_in(r, said):
+    """Park the least recently active idle pane and open the topic there.
+    topics.py does the slow part (the pane wraps up first) in the background."""
+    global poked
+    name = r.get("name") or "the topic"
+    m = (r.get("message") or "").strip()
+    msg = (VOICE_MARK + m) if m else ""
+    poked = False
+    state("confirm", said=said, name=f"open {name}", until=time.time() + CANCEL_S)
+    say(f"Opening {name}. I'll park the least used pane first. {r.get('gist') or ''}".strip())
+    end = time.time() + CANCEL_S
+    while time.time() < end and not poked:
+        time.sleep(0.1)
+    if poked:
+        state("idle", said=said, name=name, note="cancelled")
+        say("Cancelled.")
+        return
+    args = [sys.executable, "-I", str(TOPICS), "swap"]
+    args += ["--topic", r["topic"]] if r.get("action") == "open" else ["--new", name]
+    if msg:
+        args += ["--prompt", msg]
+    subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=open(CACHE / "topics.err", "a"))
+    state("sent", said=said, name=f"opening {name}")
 
 
 def run_one():

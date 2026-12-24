@@ -50,6 +50,20 @@ By voice, through the [Talk key](../streamdeck/voice/README.md): "the docs
 pane, we're done, next topic is the install guide". Requires `HERDR_ENV=1`.
 Log: `~/.cache/new-topic.log`.
 
+## /park-topic
+
+Parks the current pane's topic so another topic can use the pane. It is what
+the voice [topic swap](../streamdeck/voice/README.md#more-topics-than-panes-parking)
+runs in the pane it frees, and you can say "park this" yourself.
+
+It pushes this session's work (an unfinished change goes to a pushed branch,
+never left uncommitted), stops anything it started, saves memory, and writes
+a handoff note for a reader with none of the conversation: goal, where it
+stands, decisions, next steps, key files and links, open questions. The note
+starts `PARKED: yes`, or `PARKED: no — <why>` when it needs you first, in
+which case nothing is swapped. Notes live in
+`~/.local/share/voicecmd/topics/`.
+
 ## /orchestrate
 
 Runs the [workboard orchestrator](orchestrator.md) in the current pane. It is
